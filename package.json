@@ -1,0 +1,14 @@
+{
+  "name": "xoifaii-profile",
+  "private": true,
+  "type": "module",
+  "description": "Renders the Material 3 profile dashboard.",
+  "scripts": {
+    "build": "node scripts/build-dashboard.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/roboto-flex": "^5.3.0",
+    "@material/material-color-utilities": "^0.3.0",
+    "fontkit": "^3.0.0"
+  }
+}

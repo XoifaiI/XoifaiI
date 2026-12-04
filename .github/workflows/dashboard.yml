@@ -1,0 +1,43 @@
+name: Profile dashboard
+
+# The dashboard is built from the PROFILE settings in scripts/build-dashboard.mjs,
+# so it only needs rebuilding when those files change.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/**", "package.json", "package-lock.json", ".github/workflows/dashboard.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dashboard
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "Update profile dashboard"
+            git push
+          fi

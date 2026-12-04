@@ -1,12 +1,12 @@
 name: Profile dashboard
 
-# The dashboard is built from the PROFILE settings in scripts/build-dashboard.mjs,
-# so it only needs rebuilding when those files change.
+# The images and README.md are built from profile.mjs and scripts/,
+# so they only need rebuilding when one of those changes.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["scripts/**", "package.json", "package-lock.json", ".github/workflows/dashboard.yml"]
+    paths: ["profile.mjs", "scripts/**", "package.json", "package-lock.json", ".github/workflows/dashboard.yml"]
 
 permissions:
   contents: write
@@ -34,7 +34,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets
+          git add assets README.md
           if git diff --cached --quiet; then
             echo "No changes."
           else

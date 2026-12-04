@@ -1,10 +1,7 @@
+<!-- Written by `npm run build` from profile.mjs. Edit that file, not this one. -->
 <div align="center">
 
-<a href="https://discord.com/users/659428537211551754">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/XoifaiI/XoifaiI/main/assets/dashboard-dark.svg">
-    <img alt="XoifaiI: Systems Engineering, Cybersecurity and Cryptography. Building secure, efficient software since Minecraft 1.8 (2014). Discord: xoifail. Projects: rbx-cryptography, Courier, Ledger and rbx-bench." src="https://raw.githubusercontent.com/XoifaiI/XoifaiI/main/assets/dashboard-light.svg" width="100%">
-  </picture>
-</a>
+<a href="https://discord.com/users/659428537211551754"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/XoifaiI/XoifaiI/main/assets/banner-dark.svg"><img alt="XoifaiI: Systems Engineering · Cybersecurity · Cryptography. Building secure, efficient software since Minecraft 1.8 (2014). Discord: xoifail." src="https://raw.githubusercontent.com/XoifaiI/XoifaiI/main/assets/banner-light.svg" width="100%"></picture></a>
+<a href="https://github.com/XoifaiI?tab=repositories"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/XoifaiI/XoifaiI/main/assets/projects-dark.svg"><img alt="Projects: rbx-cryptography: Hashes, ciphers and signatures in pure Luau, all the way up to post-quantum ML-KEM and ML-DSA. Courier: You write a schema, Courier writes typed Luau that packs every value into as few bits as it can. Ledger: A Roblox datastore with no session locks, built by modelling its invariants in TLA+ first. rbx-bench: A Studio plugin for timing functions against each other, with flame graphs for the slow parts. Languages: Rust, C++, C, Zig, Go, Luau, Lean, TLA+, Java, Kotlin, TypeScript, Python." src="https://raw.githubusercontent.com/XoifaiI/XoifaiI/main/assets/projects-light.svg" width="100%"></picture></a>
 
 </div>

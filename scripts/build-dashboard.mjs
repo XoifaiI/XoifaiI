@@ -1,11 +1,17 @@
 /*
-  Dashboard: draws the profile README's two images from profile.mjs, each in light and dark,
-  and writes the README that shows them.
+  Dashboard: draws the profile README's images from profile.mjs, each in light and dark, and
+  writes the README that shows them.
 
-  GitHub allows one link per image, which is why there are two: the banner links to the
-  contact and the projects link to the repositories tab. Both are cropped from one layout by
-  their viewBox. The projects image starts with a transparent strip stackGap tall, so the
-  space GitHub leaves between two images adds up to the gap between tiles.
+  GitHub allows one link per image and strips all CSS, so every card that links somewhere is
+  its own image, and the README can only place images in rows. The banner links to the contact
+  and each project card to its repo. Projects go two to a row, a wide and a narrow card whose
+  facing corners are tight so the pair reads as one group; the wide side alternates by row.
+
+  Images in a row sit with no whitespace between them, and their width attributes are their
+  share of the full width, so a row fills the line exactly. Each card's image carries half the
+  gap of its pair as transparent space on the inner side, and every image after the banner
+  starts with a transparent strip stackGap tall, which together with the space GitHub leaves
+  under each line of images makes the gap between rows.
 
   Every color comes from profile.seed through the vibrant scheme of Material Color Utilities.
   Only the banner uses the seed at full strength. Each project card turns the hue by its own
@@ -15,7 +21,7 @@
     npm run build
 */
 
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Hct, SchemeVibrant, MaterialDynamicColors, argbFromHex, hexFromArgb } from "@material/material-color-utilities";
 import { profile } from "../profile.mjs";
@@ -26,30 +32,32 @@ import { fontCss, escapeXml, measure, wrap, text } from "./typography.mjs";
 const assetsDirectory = fileURLToPath(new URL("../assets/", import.meta.url));
 const readmeFile = fileURLToPath(new URL("../README.md", import.meta.url));
 const assetsUrl = `https://raw.githubusercontent.com/${profile.login}/${profile.login}/main/assets`;
-const repositoriesUrl = `https://github.com/${profile.login}?tab=repositories`;
 
 const width = 808;
-const gap = 12;
-const groupGap = 4;
+const pairGap = 4;
 const stackGap = 8;
 const radius = 32;
 const innerRadius = 8;
+const wideWidth = 500;
+const narrowWidth = width - pairGap - wideWidth;
 const animationStagger = 80;
 
 const bannerHeight = 268;
-const leftWidth = 412;
-const rightWidth = width - gap - leftWidth;
-const rightX = leftWidth + gap;
-const columnsY = bannerHeight + gap;
-const featuredHeight = 226;
-const groupCardHeight = 124;
+const featuredRowHeight = 236;
+const rowHeight = 172;
 
 function checkProfile() {
   const featured = profile.projects.filter((project) => project.featured);
-  if (featured.length !== 1) {
-    throw new Error(`profile.mjs marks ${featured.length} projects as featured. Mark exactly one; it gets the large card.`);
+  if (featured.length > 1) {
+    throw new Error(`profile.mjs marks ${featured.length} projects as featured. Mark one at most.`);
+  }
+  if (featured.length === 1 && !profile.projects[0].featured) {
+    throw new Error(`${featured[0].name} is featured but not first in profile.mjs. Move it first; only the first card is wide enough for the featured style.`);
   }
   for (const project of profile.projects) {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(project.repo ?? "")) {
+      throw new Error(`${project.name} needs a repo written as owner/name, got "${project.repo}".`);
+    }
     if (!shapes[project.shape]) {
       throw new Error(`${project.name} has no shape called "${project.shape}". Use one of: ${Object.keys(shapes).join(", ")}.`);
     }
@@ -58,13 +66,6 @@ function checkProfile() {
     }
   }
 }
-
-checkProfile();
-
-const featuredProject = profile.projects.find((project) => project.featured);
-const groupProjects = profile.projects.filter((project) => !project.featured);
-const columnsHeight = groupProjects.length * groupCardHeight + (groupProjects.length - 1) * groupGap;
-const languagesHeight = columnsHeight - featuredHeight - gap;
 
 function themeColors(isDark) {
   const seed = Hct.fromInt(argbFromHex(profile.seed));
@@ -96,19 +97,12 @@ function drawIcon(name, centerX, centerY, size, fill) {
   return `<path transform="translate(${centerX - size / 2} ${centerY + size / 2}) scale(${scale})" d="${icons[name]}" fill="${fill}"/>`;
 }
 
-function tile(x, y, tileWidth, tileHeight, corners, fill, content) {
-  return { outline: roundedRect(x, y, tileWidth, tileHeight, corners), fill, content };
-}
-
-function drawTiles(tiles, firstIndex) {
-  return tiles.map((current, offset) => {
-    const index = firstIndex + offset;
-    return `<g class="tile" style="animation-delay:${index * animationStagger}ms">
-  <clipPath id="tile${index}"><path d="${current.outline}"/></clipPath>
-  <path d="${current.outline}" fill="${current.fill}"/>
-  <g clip-path="url(#tile${index})">${current.content.join("\n")}</g>
+function drawTile(index, outline, fill, content) {
+  return `<g class="tile" style="animation-delay:${index * animationStagger}ms">
+  <clipPath id="tile"><path d="${outline}"/></clipPath>
+  <path d="${outline}" fill="${fill}"/>
+  <g clip-path="url(#tile)">${content.join("\n")}</g>
 </g>`;
-  }).join("\n");
 }
 
 const allCorners = (size) => [size, size, size, size];
@@ -138,10 +132,10 @@ function contactPill(colors, centerX, y) {
   ];
 }
 
-function bannerTile(colors) {
+function drawBanner(colors, index) {
   const banner = colors.banner;
   const centerX = width / 2;
-  return tile(0, 0, width, bannerHeight, allCorners(radius), banner.background, [
+  return drawTile(index, roundedRect(0, 0, width, bannerHeight, allCorners(radius)), banner.background, [
     `<path class="drift" d="${blob(30, -20, 200, 130, [1, 0.82, 1.12, 0.92, 1.06, 0.9], 0.3)}" fill="${banner.darkBlob}"/>`,
     `<path class="drift drift-reverse" d="${blob(width - 40, bannerHeight / 2 + 30, 240, 210, [1, 0.9, 1.08, 0.86, 1.04, 0.94, 1.1], 0.6)}" fill="${banner.lightBlob}"/>`,
     `<path class="drift drift-slow" d="${blob(width * 0.36, bannerHeight + 80, 250, 130, [1, 0.88, 1.1, 0.95, 1.02], 0.2)}" fill="${banner.bottomBlob}"/>`,
@@ -167,42 +161,84 @@ function flameBadge(colors, label, right, y) {
   ];
 }
 
-function featuredTile(colors, project) {
-  const card = colors.card(project.hue);
-  const y = columnsY;
-  const descriptionLines = wrap(project.description, 15, 420, leftWidth - 52, 2);
-
-  return tile(0, y, leftWidth, featuredHeight, allCorners(radius), card.background, [
-    `<path class="spin spin-slow" d="${shapes.sunny(leftWidth - 10, y + featuredHeight + 10, 110)}" fill="${card.accent}" fill-opacity="0.12"/>`,
-    `<path class="spin" d="${shapes[project.shape](62, y + 62, 36)}" fill="${card.accent}"/>`,
-    drawIcon(project.icon, 62, y + 62, 32, card.onAccent),
-    ...flameBadge(card, project.badge, leftWidth - 24, y + 24),
-    text(26, y + 128, project.name, { size: 28, weight: 700, fill: card.foreground, tracking: -0.015 }),
-    ...descriptionLines.map((line, index) =>
-      text(26, y + 156 + index * 21, line, { size: 15, weight: 420, fill: card.foreground, opacity: 0.86 })),
-    `<circle cx="31" cy="${y + featuredHeight - 28.5}" r="4.5" fill="${card.accent}"/>`,
-    text(43, y + featuredHeight - 24, project.stack, { size: 12.5, weight: 560, fill: card.foreground, opacity: 0.8 }),
-  ]);
+function stackLine(card, x, baseline, stack) {
+  return [
+    `<circle cx="${x + 5}" cy="${baseline - 4.5}" r="4.5" fill="${card.accent}"/>`,
+    text(x + 17, baseline, stack, { size: 12.5, weight: 560, fill: card.foreground, opacity: 0.8 }),
+  ];
 }
 
-function groupTiles(colors, projects) {
-  return projects.map((project, index) => {
-    const card = colors.card(project.hue);
-    const y = columnsY + index * (groupCardHeight + groupGap);
-    const top = index === 0 ? radius : innerRadius;
-    const bottom = index === projects.length - 1 ? radius : innerRadius;
-    const descriptionLines = wrap(project.description, 14, 420, rightWidth - 48, 2);
+function featuredContent(card, project, x, y, cardWidth, cardHeight) {
+  const descriptionLines = wrap(project.description, 15, 420, cardWidth - 52, 2);
+  return [
+    `<path class="spin spin-slow" d="${shapes.sunny(x + cardWidth - 10, y + cardHeight + 10, 110)}" fill="${card.accent}" fill-opacity="0.12"/>`,
+    `<path class="spin" d="${shapes[project.shape](x + 62, y + 62, 36)}" fill="${card.accent}"/>`,
+    drawIcon(project.icon, x + 62, y + 62, 32, card.onAccent),
+    ...flameBadge(card, project.badge, x + cardWidth - 24, y + 24),
+    text(x + 26, y + 128, project.name, { size: 28, weight: 700, fill: card.foreground, tracking: -0.015 }),
+    ...descriptionLines.map((line, index) =>
+      text(x + 26, y + 156 + index * 21, line, { size: 15, weight: 420, fill: card.foreground, opacity: 0.86 })),
+    ...stackLine(card, x + 26, y + cardHeight - 24, project.stack),
+  ];
+}
 
-    return tile(rightX, y, rightWidth, groupCardHeight, [top, top, bottom, bottom], card.background, [
-      `<path d="${shapes[project.shape](rightX + 42, y + 40, 19)}" fill="${card.accent}"/>`,
-      drawIcon(project.icon, rightX + 42, y + 40, 20, card.onAccent),
-      text(rightX + 72, y + 47, project.name, { size: 19, weight: 680, fill: card.foreground, tracking: -0.01 }),
-      text(rightX + rightWidth - 24, y + 46, project.stack, { size: 12, weight: 560, fill: card.foreground, anchor: "end", opacity: 0.7 }),
-      ...flameBadge(card, project.badge, rightX + rightWidth - 24, y + 22),
-      ...descriptionLines.map((line, lineIndex) =>
-        text(rightX + 24, y + 82 + lineIndex * 20, line, { size: 14, weight: 420, fill: card.foreground, opacity: 0.85 })),
-    ]);
-  });
+function standardContent(card, project, x, y, cardWidth, cardHeight) {
+  const firstBaseline = 82;
+  const lineHeight = 20;
+  const stackBaseline = cardHeight - 22;
+  const maxLines = Math.floor((stackBaseline - 22 - firstBaseline) / lineHeight) + 1;
+  const descriptionLines = wrap(project.description, 14, 420, cardWidth - 48, maxLines);
+  return [
+    `<path class="spin spin-slow" d="${shapes[project.shape](x + cardWidth - 14, y + cardHeight + 4, 64)}" fill="${card.accent}" fill-opacity="0.12"/>`,
+    `<path d="${shapes[project.shape](x + 42, y + 40, 19)}" fill="${card.accent}"/>`,
+    drawIcon(project.icon, x + 42, y + 40, 20, card.onAccent),
+    text(x + 72, y + 47, project.name, { size: 19, weight: 680, fill: card.foreground, tracking: -0.01 }),
+    ...flameBadge(card, project.badge, x + cardWidth - 24, y + 22),
+    ...descriptionLines.map((line, index) =>
+      text(x + 24, y + firstBaseline + index * lineHeight, line, { size: 14, weight: 420, fill: card.foreground, opacity: 0.85 })),
+    ...stackLine(card, x + 24, y + stackBaseline, project.stack),
+  ];
+}
+
+function projectImage(project, side, cardWidth, cardHeight) {
+  const halfGap = side === "full" ? 0 : pairGap / 2;
+  const cardX = side === "right" ? halfGap : 0;
+  const corners = {
+    left: [radius, innerRadius, innerRadius, radius],
+    right: [innerRadius, radius, radius, innerRadius],
+    full: allCorners(radius),
+  }[side];
+
+  return {
+    name: project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    link: `https://github.com/${project.repo}`,
+    title: `${project.name}: ${project.description} ${project.stack}.`,
+    imageWidth: cardWidth + halfGap,
+    imageHeight: cardHeight + stackGap,
+    draw: (colors, index) => {
+      const card = colors.card(project.hue);
+      const drawContent = project.featured ? featuredContent : standardContent;
+      return drawTile(index, roundedRect(cardX, stackGap, cardWidth, cardHeight, corners), card.background,
+        drawContent(card, project, cardX, stackGap, cardWidth, cardHeight));
+    },
+  };
+}
+
+function projectRows() {
+  const rows = [];
+  for (let start = 0; start < profile.projects.length; start += 2) {
+    const pair = profile.projects.slice(start, start + 2);
+    const height = pair.some((project) => project.featured) ? featuredRowHeight : rowHeight;
+    if (pair.length === 1) {
+      rows.push([projectImage(pair[0], "full", width, height)]);
+      continue;
+    }
+
+    const isWideFirst = rows.length % 2 === 0;
+    const [leftWidth, rightWidth] = isWideFirst ? [wideWidth, narrowWidth] : [narrowWidth, wideWidth];
+    rows.push([projectImage(pair[0], "left", leftWidth, height), projectImage(pair[1], "right", rightWidth, height)]);
+  }
+  return rows;
 }
 
 function flowLanguages(left, right, size, weight, separator) {
@@ -223,46 +259,47 @@ function flowLanguages(left, right, size, weight, separator) {
   return lines;
 }
 
-function languagesTile(colors) {
-  const y = columnsY + featuredHeight + gap;
-  const size = 15;
-  const weight = 560;
-  const separator = 18;
-  const lineHeight = 26;
-  const left = 26;
-  const widestRight = leftWidth - 26;
-  const firstBaseline = y + 72;
+const languageStyle = { size: 15, weight: 560, separator: 18, lineHeight: 26, left: 26, firstBaseline: 72, bottomPadding: 32 };
 
+function balancedLanguageLines() {
+  const { size, weight, separator, left } = languageStyle;
+  const widestRight = width - left;
   const lineCount = flowLanguages(left, widestRight, size, weight, separator).length;
   let right = widestRight;
   while (right > left + 40 && flowLanguages(left, right - 4, size, weight, separator).length === lineCount) {
     right -= 4;
   }
-  const lines = flowLanguages(left, right, size, weight, separator);
+  return flowLanguages(left, right, size, weight, separator);
+}
 
-  if (firstBaseline + (lines.length - 1) * lineHeight > y + languagesHeight - 18) {
-    throw new Error(`The ${profile.languages.length} languages take ${lines.length} lines and the card has room for fewer. Shorten the list in profile.mjs.`);
-  }
+const languageLines = balancedLanguageLines();
+const languagesHeight = languageStyle.firstBaseline + (languageLines.length - 1) * languageStyle.lineHeight + languageStyle.bottomPadding;
+
+function drawLanguages(colors, index) {
+  const { size, weight, separator, lineHeight, left } = languageStyle;
+  const y = stackGap;
+  const firstBaseline = y + languageStyle.firstBaseline;
+  const lines = languageLines;
 
   const content = [
-    `<path class="spin spin-slow" d="${shapes.clover(leftWidth - 18, y + 20, 54)}" fill="${colors.secondary}" fill-opacity="0.12"/>`,
+    `<path class="spin spin-slow" d="${shapes.clover(width - 30, y + 14, 58)}" fill="${colors.secondary}" fill-opacity="0.12"/>`,
     text(left, y + 40, "Languages", { size: 16, weight: 650, fill: colors.onSurface }),
   ];
   lines.forEach((line, lineIndex) => {
     const baseline = firstBaseline + lineIndex * lineHeight;
-    line.forEach((language, index) => {
-      if (index > 0) {
+    line.forEach((language, position) => {
+      if (position > 0) {
         content.push(`<circle cx="${(language.x - separator / 2).toFixed(2)}" cy="${baseline - 5}" r="2" fill="${colors.secondary}" fill-opacity="0.7"/>`);
       }
       content.push(text(language.x.toFixed(2), baseline, language.name, { size, weight, fill: colors.onSurface }));
     });
   });
 
-  return tile(0, y, leftWidth, languagesHeight, allCorners(radius), colors.surfaceContainerHigh, content);
+  return drawTile(index, roundedRect(0, y, width, languagesHeight, allCorners(radius)), colors.surfaceContainerHigh, content);
 }
 
-function svgDocument([viewX, viewY, viewWidth, viewHeight], title, content) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${viewWidth}" height="${viewHeight}" viewBox="${viewX} ${viewY} ${viewWidth} ${viewHeight}" role="img" aria-labelledby="title">
+function svgDocument(imageWidth, imageHeight, title, content) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${imageWidth}" height="${imageHeight}" viewBox="0 0 ${imageWidth} ${imageHeight}" role="img" aria-labelledby="title">
 <title id="title">${escapeXml(title)}</title>
 <style>
 ${fontCss}
@@ -282,47 +319,63 @@ ${content}
 `;
 }
 
-const images = [
-  {
+checkProfile();
+
+const rows = [
+  [{
     name: "banner",
     link: profile.contact.url,
     title: `${profile.displayName}: ${profile.headline}. ${profile.tagline}. ${profile.contact.label}: ${profile.contact.handle}.`,
-    viewBox: [0, 0, width, bannerHeight],
-    draw: (colors) => drawTiles([bannerTile(colors)], 0),
-  },
-  {
-    name: "projects",
-    link: repositoriesUrl,
-    title: `Projects: ${profile.projects.map((project) => `${project.name}: ${project.description}`).join(" ")} ` +
-      `Languages: ${profile.languages.join(", ")}.`,
-    viewBox: [0, columnsY - stackGap, width, columnsHeight + stackGap],
-    draw: (colors) => drawTiles([featuredTile(colors, featuredProject), languagesTile(colors), ...groupTiles(colors, groupProjects)], 1),
-  },
+    imageWidth: width,
+    imageHeight: bannerHeight,
+    draw: drawBanner,
+  }],
+  ...projectRows(),
+  [{
+    name: "languages",
+    title: `Languages: ${profile.languages.join(", ")}.`,
+    imageWidth: width,
+    imageHeight: languagesHeight + stackGap,
+    draw: drawLanguages,
+  }],
 ];
+const images = rows.flat();
+
+function readmeImage(image) {
+  const share = Math.floor((image.imageWidth / width) * 10000) / 100;
+  const picture = `<picture>` +
+    `<source media="(prefers-color-scheme: dark)" srcset="${assetsUrl}/${image.name}-dark.svg">` +
+    `<img alt="${escapeXml(image.title)}" src="${assetsUrl}/${image.name}-light.svg" width="${share}%">` +
+    `</picture>`;
+  if (!image.link) {
+    return picture;
+  }
+  return `<a href="${image.link}">${picture}</a>`;
+}
 
 function readme() {
-  const linkedImages = images.map((image) =>
-    `<a href="${image.link}"><picture>` +
-    `<source media="(prefers-color-scheme: dark)" srcset="${assetsUrl}/${image.name}-dark.svg">` +
-    `<img alt="${escapeXml(image.title)}" src="${assetsUrl}/${image.name}-light.svg" width="100%">` +
-    `</picture></a>`);
-
+  const lines = rows.map((row) => row.map(readmeImage).join(""));
   return `<!-- Written by \`npm run build\` from profile.mjs. Edit that file, not this one. -->
 <div align="center">
 
-${linkedImages.join("\n")}
+${lines.join("\n")}
 
 </div>
 `;
 }
 
 mkdirSync(assetsDirectory, { recursive: true });
+for (const file of readdirSync(assetsDirectory)) {
+  if (file.endsWith(".svg")) {
+    rmSync(`${assetsDirectory}${file}`);
+  }
+}
 for (const isDark of [false, true]) {
   const colors = themeColors(isDark);
-  for (const image of images) {
+  images.forEach((image, index) => {
     const file = `${assetsDirectory}${image.name}-${isDark ? "dark" : "light"}.svg`;
-    writeFileSync(file, svgDocument(image.viewBox, image.title, image.draw(colors)));
-  }
+    writeFileSync(file, svgDocument(image.imageWidth, image.imageHeight, image.title, image.draw(colors, index)));
+  });
 }
 writeFileSync(readmeFile, readme());
 console.log(`Wrote ${images.length * 2} images to assets/ and README.md.`);

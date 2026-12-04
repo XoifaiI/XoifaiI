@@ -3,12 +3,14 @@
   then run `npm run build` to redraw the images and rewrite README.md.
 
   contact      the pill under the tagline; the banner image links to its url
-  projects     the one marked featured gets the large card, the rest stack beside it in order
+  projects     two to a row, the wide card on alternating sides; each card links to its repo.
+               The one marked featured comes first and gets the large style
+    repo       owner/name on GitHub
     icon       a name from scripts/icons.mjs
     shape      the Material shape behind the icon: circle, clover, sunny or cookie
     hue        degrees the card's color turns around the color wheel from seed
     badge      optional, a pill with a flame in the card's top right corner
-    description  at most two lines on its card; the build stops and says so if it is longer
+    description  must fit its card; the build stops and says so if it is too long
   languages    in the order shown
   seed         the one color every other color is worked out from
 */
@@ -26,6 +28,7 @@ export const profile = {
   projects: [
     {
       name: "rbx-cryptography",
+      repo: "daily3014/rbx-cryptography",
       icon: "encrypted",
       shape: "cookie",
       hue: 60,
@@ -36,6 +39,7 @@ export const profile = {
     },
     {
       name: "Courier",
+      repo: "XoifaiI/Courier",
       icon: "send",
       shape: "circle",
       hue: 0,
@@ -44,6 +48,7 @@ export const profile = {
     },
     {
       name: "Ledger",
+      repo: "XoifaiI/Ledger",
       icon: "database",
       shape: "clover",
       hue: 300,
@@ -52,6 +57,7 @@ export const profile = {
     },
     {
       name: "rbx-bench",
+      repo: "XoifaiI/rbx-bench",
       icon: "speed",
       shape: "sunny",
       hue: 160,

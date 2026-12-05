@@ -17,6 +17,10 @@
   Only the banner uses the seed at full strength. Each project card turns the hue by its own
   amount at a tone and chroma all cards share, and the languages card sits on a neutral surface.
 
+  Each standard card carries a large faint copy of its shape over its bottom-right corner. The
+  languages card repeats the last project's copy over its top-right corner, mirrored across the
+  gap, so the two cards that meet there share one shape.
+
   Usage:
     npm run build
 */
@@ -182,6 +186,10 @@ function featuredContent(card, project, x, y, cardWidth, cardHeight) {
   ];
 }
 
+function cornerShape(shapeName, centerX, centerY, fill) {
+  return `<path class="spin spin-slow" d="${shapes[shapeName](centerX, centerY, 64)}" fill="${fill}" fill-opacity="0.12"/>`;
+}
+
 function standardContent(card, project, x, y, cardWidth, cardHeight) {
   const firstBaseline = 82;
   const lineHeight = 20;
@@ -189,7 +197,7 @@ function standardContent(card, project, x, y, cardWidth, cardHeight) {
   const maxLines = Math.floor((stackBaseline - 22 - firstBaseline) / lineHeight) + 1;
   const descriptionLines = wrap(project.description, 14, 420, cardWidth - 48, maxLines);
   return [
-    `<path class="spin spin-slow" d="${shapes[project.shape](x + cardWidth - 14, y + cardHeight + 4, 64)}" fill="${card.accent}" fill-opacity="0.12"/>`,
+    cornerShape(project.shape, x + cardWidth - 14, y + cardHeight + 4, card.accent),
     `<path d="${shapes[project.shape](x + 42, y + 40, 19)}" fill="${card.accent}"/>`,
     drawIcon(project.icon, x + 42, y + 40, 20, card.onAccent),
     text(x + 72, y + 47, project.name, { size: 19, weight: 680, fill: card.foreground, tracking: -0.01 }),
@@ -282,7 +290,7 @@ function drawLanguages(colors, index) {
   const lines = languageLines;
 
   const content = [
-    `<path class="spin spin-slow" d="${shapes.clover(width - 30, y + 14, 58)}" fill="${colors.secondary}" fill-opacity="0.12"/>`,
+    cornerShape(profile.projects.at(-1).shape, width - 14, y - 4, colors.secondary),
     text(left, y + 40, "Languages", { size: 16, weight: 650, fill: colors.onSurface }),
   ];
   lines.forEach((line, lineIndex) => {
